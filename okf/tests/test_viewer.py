@@ -133,6 +133,32 @@ def test_cross_links_become_edges(tmp_path: Path):
     assert ("tables/users", "references/metrics/dau") in pairs
     assert ("tables/events", "tables/users") in pairs
 
+def test_absolute_links_become_edges(tmp_path: Path):
+    bundle = tmp_path / "bundle"
+    _make_bundle(bundle)
+
+    _write(
+        bundle / "tables" / "events.md",
+        """
+        ---
+        type: BigQuery Table
+        title: Events
+        description: User events.
+        resource: https://example.com/events
+        tags: [events]
+        generated: {by: 'reference_agent/gemini', at: '2026-05-28T00:00:00+00:00'}
+        ---
+        See [users](/tables/users.md) and [DAU](/references/metrics/dau.md).
+        """,
+    )
+
+    out = tmp_path / "viz.html"
+    generate_visualization(bundle, out)
+    data = _extract_bundle_data(out.read_text(encoding="utf-8"))
+    pairs = {(e["data"]["source"], e["data"]["target"]) for e in data["edges"]}
+
+    assert ("tables/events", "tables/users") in pairs
+    assert ("tables/events", "references/metrics/dau") in pairs
 
 def test_missing_link_targets_are_skipped(tmp_path: Path):
     bundle = tmp_path / "bundle"
